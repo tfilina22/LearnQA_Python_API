@@ -1,10 +1,15 @@
 import random
 import string
-import requests
+
+import allure
+from allure_commons.types import Severity
+
 from lib.base_case import BaseCase
 from lib.assertions import Assertions
+from lib.my_requests import MyRequests
 
 
+@allure.feature("Редактирование")
 class TestUserEdit(BaseCase):
     def create_user(self):
         suffix = "".join(random.choices(string.ascii_lowercase, k=8))
@@ -15,22 +20,26 @@ class TestUserEdit(BaseCase):
             'email': f"learnqa{suffix}@example.com",
             'password': '1234'
         }
-        response = requests.post("https://playground.learnqa.ru/api/user/", data=data)
+        response = MyRequests.post("/api/user/", data=data)
         user_id = self.get_json_value(response, "id")
         return user_id, data
 
     def login(self, email, password):
-        response = requests.post(
-            "https://playground.learnqa.ru/api/user/login",
+        response = MyRequests.post(
+            "/api/user/login",
             data={'email': email, 'password': password}
         )
         auth_sid = self.get_cookie(response, "auth_sid")
         token = self.get_header(response, "x-csrf-token")
         return auth_sid, token
 
+    @allure.story("Без входа")
+    @allure.title("Без входа данные пользователя не меняются")
+    @allure.severity(Severity.CRITICAL)
+    @allure.tag("negative", "security")
     def test_edit_user_not_auth(self):
-        response = requests.put(
-            "https://playground.learnqa.ru/api/user/2",
+        response = MyRequests.put(
+            "/api/user/2",
             data={"firstName": "Changed"}
         )
 
@@ -42,13 +51,17 @@ class TestUserEdit(BaseCase):
             "Wrong error for edit without auth"
         )
 
+    @allure.story("Чужой пользователь")
+    @allure.title("Чужому пользователю данные не поменять")
+    @allure.severity(Severity.BLOCKER)
+    @allure.tag("negative", "security")
     def test_edit_user_as_another_user(self):
         user_id, _ = self.create_user()
         _, other_data = self.create_user()
         auth_sid, token = self.login(other_data['email'], other_data['password'])
 
-        response = requests.put(
-            f"https://playground.learnqa.ru/api/user/{user_id}",
+        response = MyRequests.put(
+            f"/api/user/{user_id}",
             headers={"x-csrf-token": token},
             cookies={"auth_sid": auth_sid},
             data={"firstName": "Changed"}
@@ -62,12 +75,16 @@ class TestUserEdit(BaseCase):
             "Wrong error for edit by another user"
         )
 
+    @allure.story("Свой email")
+    @allure.title("Свой email нельзя заменить на адрес без @")
+    @allure.severity(Severity.NORMAL)
+    @allure.tag("negative", "validation")
     def test_edit_email_without_at(self):
         user_id, user_data = self.create_user()
         auth_sid, token = self.login(user_data['email'], user_data['password'])
 
-        response = requests.put(
-            f"https://playground.learnqa.ru/api/user/{user_id}",
+        response = MyRequests.put(
+            f"/api/user/{user_id}",
             headers={"x-csrf-token": token},
             cookies={"auth_sid": auth_sid},
             data={"email": "learnqaexample.com"}
@@ -81,12 +98,16 @@ class TestUserEdit(BaseCase):
             "Wrong error for email without @"
         )
 
+    @allure.story("Своё имя")
+    @allure.title("Своё имя нельзя сделать из одной буквы")
+    @allure.severity(Severity.NORMAL)
+    @allure.tag("negative", "validation")
     def test_edit_short_firstname(self):
         user_id, user_data = self.create_user()
         auth_sid, token = self.login(user_data['email'], user_data['password'])
 
-        response = requests.put(
-            f"https://playground.learnqa.ru/api/user/{user_id}",
+        response = MyRequests.put(
+            f"/api/user/{user_id}",
             headers={"x-csrf-token": token},
             cookies={"auth_sid": auth_sid},
             data={"firstName": "a"}

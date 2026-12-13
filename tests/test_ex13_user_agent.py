@@ -1,8 +1,10 @@
+import allure
 import pytest
-import requests
+from allure_commons.types import Severity
 
 from lib.assertions import Assertions
 from lib.base_case import BaseCase
+from lib.my_requests import MyRequests
 
 user_agents = [
     (
@@ -28,11 +30,16 @@ user_agents = [
 ]
 
 
+@allure.feature("User-Agent")
 class TestEx13UserAgent(BaseCase):
     @pytest.mark.parametrize("user_agent, expected", user_agents)
+    @allure.story("Откуда пришёл запрос")
+    @allure.title("По User-Agent понятно, откуда пришёл запрос")
+    @allure.severity(Severity.NORMAL)
+    @allure.tag("positive")
     def test_user_agent(self, user_agent, expected):
-        response = requests.get(
-            "https://playground.learnqa.ru/ajax/api/user_agent_check",
+        response = MyRequests.get(
+            "/ajax/api/user_agent_check",
             headers={"User-Agent": user_agent},
         )
         print(response.text)
